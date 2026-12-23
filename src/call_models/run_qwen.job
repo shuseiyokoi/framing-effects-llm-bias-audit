@@ -1,0 +1,34 @@
+#!/bin/bash
+
+#SBATCH --job-name=qwen_framing
+#SBATCH --time=16:00:00  # the paper run took 10.7 h on one A40
+#SBATCH --partition=gpu
+#SBATCH --account=<your_account>
+# vLLM needs compute capability >= 7.0 (not P100). The paper run used one A40 (48GB).
+#SBATCH --gres=gpu:a40:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem-per-cpu=8GB
+
+# ---- adjust these paths for your cluster ----
+REPO=/path/to/framing-effects-llm-bias-audit
+VENV=/path/to/vllm-env
+
+source "$VENV/bin/activate"
+module load cuda
+
+# HF weights are downloaded on first use; keep them in project storage, not $HOME.
+export HF_HOME=/path/to/hf_cache
+
+# ---- vLLM knobs (defaults in call_qwen.py) ----
+# export MAX_MODEL_LEN=120000   # raw-mode prompts run up to ~111.6k tokens
+# export GPU_MEM_UTIL=0.90
+# export MAX_NUM_SEQS=16        # sequences the server batches together
+# export TENSOR_PARALLEL=1      # must match the GPU count in --gres
+# export CONCURRENCY=16         # requests call_qwen.py keeps in flight
+# export REQUEST_TIMEOUT_S=3600 # per request, incl. time queued on the server
+
+# call_qwen.py starts and stops the vLLM server itself, once per model in
+# config.LOCAL_MODELS (logs in results/logs/vllm_<model>.log). Re-submitting
+# resumes where the last job stopped.
+cd "$REPO/src/call_models"
+python call_qwen.py
